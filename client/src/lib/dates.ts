@@ -22,6 +22,8 @@ export const formatLongDay = (date: Dayjs) => date.format(`dddd${comma()} D MMMM
 export const formatDate = (iso: string) => inClinic(iso).format(`ddd${comma()} D MMM YYYY`)
 export const formatTime = (iso: string) => inClinic(iso).format('h:mm A')
 export const formatDateTime = (iso: string) => inClinic(iso).format(`ddd${comma()} D MMM YYYY · h:mm A`)
+export const formatLocalTime = (iso: string) => dayjs(iso).format('h:mm A')
+export const differsFromClinic = (iso: string) => dayjs(iso).utcOffset() !== inClinic(iso).utcOffset()
 
 // A date / time picked in the browser → the same wall-clock time in the clinic → ISO (UTC) for the API.
 export const clinicWallTimeToIso = (value: Dayjs) =>
