@@ -7,7 +7,16 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Trans, useTranslation } from 'react-i18next'
 import { api, getErrorMessage } from '../lib/api'
 import { useAuth } from '../auth/useAuth'
-import { BOOKING_DAYS_AHEAD, clinicTodayString, formatDateTime, formatDay, hasStarted, inClinic } from '../lib/dates'
+import {
+  BOOKING_DAYS_AHEAD,
+  clinicTodayString,
+  differsFromClinic,
+  formatDateTime,
+  formatDay,
+  formatLocalTime,
+  hasStarted,
+  inClinic,
+} from '../lib/dates'
 import { MAX_UPCOMING_BOOKINGS } from '../lib/appointments'
 import type { Appointment, Service, Slot } from '../types'
 
@@ -57,6 +66,7 @@ export function BookPage() {
       (await api.get<Availability>(`/availability/${serviceId}`, { params: { date: dateString } })).data,
     enabled: service.isSuccess && !dayAlreadyBooked,
   })
+  const showLocalTime = !!availability.data?.slots.some((x) => differsFromClinic(x.startAt))
 
   const book = useMutation({
     mutationFn: () =>
@@ -145,6 +155,13 @@ export function BookPage() {
         </Card>
 
         <Card title={t('book.pickTime', { date: formatDay(date) })} size="small">
+          <p className="mb-3 flex items-start gap-1.5 text-xs text-ink/60" data-testid="clinic-time-note">
+            <ClockCircleOutlined className="mt-0.5" />
+            <span>
+              {t('book.clinicTime')}
+              {showLocalTime && ` ${t('book.localTimeHint')}`}
+            </span>
+          </p>
           {dayAlreadyBooked && (
             <Empty description={<Trans i18nKey="book.dayBooked" components={myAppointmentsLink} />} />
           )}
@@ -159,14 +176,26 @@ export function BookPage() {
             <Empty description={t('book.noSlots')} />
           )}
 
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6">
+          <div
+            className={
+              showLocalTime
+                ? 'grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4'
+                : 'grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6'
+            }
+          >
             {availability.data?.slots.map((x) => (
               <Button
                 key={x.startAt}
                 type={slot?.startAt === x.startAt ? 'primary' : 'default'}
                 onClick={() => setSlot(x)}
+                className={showLocalTime ? '!h-auto !py-1.5' : undefined}
               >
-                {dayjs(`2000-01-01T${x.time}`).format('h:mm A')}
+                <span className="flex flex-col items-center leading-tight">
+                  <span>{dayjs(`2000-01-01T${x.time}`).format('h:mm A')}</span>
+                  {showLocalTime && (
+                    <span className="text-[11px] opacity-70">{t('book.yourTime', { time: formatLocalTime(x.startAt) })}</span>
+                  )}
+                </span>
               </Button>
             ))}
           </div>
@@ -196,7 +225,9 @@ export function BookPage() {
                     title: t('book.confirmTitle'),
                     content: (
                       <p>
-                        <b>{s.name}</b> · <b>{formatDateTime(slot!.startAt)}</b> · {t('common.price', { price: s.price })}
+                        <b>{s.name}</b> · <b>{formatDateTime(slot!.startAt)}</b>
+                        {differsFromClinic(slot!.startAt) && ` (${t('book.yourTime', { time: formatLocalTime(slot!.startAt) })})`} ·{' '}
+                        {t('common.price', { price: s.price })}
                       </p>
                     ),
                     okText: t('book.confirmOk'),
